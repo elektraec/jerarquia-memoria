@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arquitectura de Computadoras: Jerarquía de Memoria</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+
+        .pyramid-container {
+            perspective: 1000px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .level {
+            transition: all 0.3s ease;
+            cursor: pointer;
+            clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .level:hover {
+            transform: scale(1.05);
+            filter: brightness(1.2);
+            z-index: 10;
+        }
+
+        .active-level {
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+        }
+
+        /* Estilos de los niveles */
+        #l-regs { width: 120px; height: 40px; background: #ef4444; clip-path: polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%); }
+        #l-l1 { width: 180px; height: 45px; background: #f97316; }
+        #l-l2 { width: 240px; height: 45px; background: #f59e0b; }
+        #l-l3 { width: 300px; height: 45px; background: #eab308; }
+        #l-ram { width: 380px; height: 50px; background: #10b981; }
+        #l-sec { width: 480px; height: 60px; background: #3b82f6; }
+
+        .metric-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <header class="max-w-6xl mx-auto mb-10 text-center">
+        <h1 class="text-4xl font-bold text-sky-400 mb-2">Jerarquía de Memoria</h1>
+        <p class="text-slate-400">Guía interactiva para estudiantes de Arquitectura de Computadoras</p>
+    </header>
+
+    <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12">
+        
+        <!-- Sección Izquierda: Pirámide -->
+        <section class="flex flex-col items-center">
+            <h2 class="text-xl font-semibold mb-8 text-slate-300">Visualización de la Pirámide</h2>
+            <div class="pyramid-container" id="pyramid">
+                <div id="l-regs" class="level" onclick="selectLevel('regs')">Registros</div>
+                <div id="l-l1" class="level" onclick="selectLevel('l1')">Caché L1</div>
+                <div id="l-l2" class="level" onclick="selectLevel('l2')">Caché L2</div>
+                <div id="l-l3" class="level" onclick="selectLevel('l3')">Caché L3</div>
+                <div id="l-ram" class="level" onclick="selectLevel('ram')">RAM</div>
+                <div id="l-sec" class="level" onclick="selectLevel('sec')">Alm. Secundario</div>
+            </div>
+
+            <div class="mt-10 grid grid-cols-2 gap-4 w-full max-w-md">
+                <div class="text-center p-3 rounded bg-slate-800/50 border border-red-500/30">
+                    <p class="text-xs uppercase text-slate-400">Arriba</p>
+                    <p class="text-sm font-bold text-red-400">↑ Velocidad / Costo</p>
+                </div>
+                <div class="text-center p-3 rounded bg-slate-800/50 border border-blue-500/30">
+                    <p class="text-xs uppercase text-slate-400">Abajo</p>
+                    <p class="text-sm font-bold text-blue-400">↓ Capacidad</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección Derecha: Información Detallada -->
+        <section class="flex flex-col gap-6">
+            <div id="detail-card" class="metric-card rounded-xl p-6 shadow-2xl min-h-[400px]">
+                <div id="empty-state" class="flex flex-col items-center justify-center h-full text-slate-500">
+                    <svg class="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <p>Selecciona un nivel de la pirámide para analizar sus propiedades.</p>
+                </div>
+
+                <div id="content-state" class="hidden">
+                    <div class="flex justify-between items-start mb-6">
+                        <h3 id="det-title" class="text-3xl font-bold text-white">Nombre</h3>
+                        <span id="det-tag" class="px-3 py-1 rounded-full text-xs font-bold uppercase">Tecnología</span>
+                    </div>
+                    
+                    <p id="det-desc" class="text-slate-300 mb-8 leading-relaxed">Descripción detallada aquí.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                        <div class="bg-slate-900/50 p-4 rounded-lg border border-white/5">
+                            <p class="text-xs text-slate-500 uppercase mb-1">Velocidad (Ciclos)</p>
+                            <p id="det-speed" class="text-xl font-mono text-emerald-400">--</p>
+                        </div>
+                        <div class="bg-slate-900/50 p-4 rounded-lg border border-white/5">
+                            <p class="text-xs text-slate-500 uppercase mb-1">Capacidad Típica</p>
+                            <p id="det-cap" class="text-xl font-mono text-sky-400">--</p>
+                        </div>
+                        <div class="bg-slate-900/50 p-4 rounded-lg border border-white/5">
+                            <p class="text-xs text-slate-500 uppercase mb-1">Costo relativo</p>
+                            <p id="det-cost" class="text-xl font-mono text-amber-400">--</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h4 class="text-sm font-semibold text-slate-400 uppercase tracking-wider">Relación entre variables</h4>
+                        <canvas id="metricsChart" height="150"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <section class="max-w-6xl mx-auto mt-16 p-8 bg-slate-900/40 rounded-2xl border border-white/5">
+        <h2 class="text-2xl font-bold mb-6 text-center text-white">Simulador de "Latencia Humana"</h2>
+        <p class="text-center text-slate-400 mb-10 max-w-2xl mx-auto">
+            Si un ciclo de CPU fuera 1 segundo (un latido), ¿cuánto tardaríamos en obtener datos de cada nivel?
+        </p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div class="text-center p-4 border-r border-white/10">
+                <div class="text-red-400 font-bold text-lg">Registros</div>
+                <div class="text-3xl my-2">⚡</div>
+                <div class="text-sm text-slate-400">1 Segundo</div>
+            </div>
+            <div class="text-center p-4 border-r border-white/10">
+                <div class="text-yellow-400 font-bold text-lg">Caché L1</div>
+                <div class="text-3xl my-2">⏱️</div>
+                <div class="text-sm text-slate-400">4 Segundos</div>
+            </div>
+            <div class="text-center p-4 border-r border-white/10">
+                <div class="text-emerald-400 font-bold text-lg">RAM</div>
+                <div class="text-3xl my-2">🚶</div>
+                <div class="text-sm text-slate-400">2 - 5 Minutos</div>
+            </div>
+            <div class="text-center p-4">
+                <div class="text-blue-400 font-bold text-lg">SSD / HDD</div>
+                <div class="text-3xl my-2">✈️</div>
+                <div class="text-sm text-slate-400">1 Mes - 2 Años</div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="mt-20 text-center text-slate-600 text-sm pb-10">
+        Material educativo para Ingeniería en TI - Arquitectura de Computadoras
+    </footer>
+
+    <script>
+        const data = {
+            regs: {
+                title: "Registros del CPU",
+                tag: "Flip-Flops / SRAM",
+                desc: "Ubicados dentro de la ALU. Son los contenedores de datos más rápidos que existen. El procesador opera directamente sobre ellos.",
+                speed: "1 ciclo",
+                cap: "< 1 KB",
+                cost: "Altísimo",
+                metrics: [100, 1, 100], // Velocidad, Capacidad (inv), Costo
+                color: '#ef4444'
+            },
+            l1: {
+                title: "Caché Nivel 1 (L1)",
+                tag: "SRAM Estática",
+                desc: "Caché extremadamente rápida integrada en cada núcleo del CPU. Se divide normalmente en instrucciones (L1i) y datos (L1d).",
+                speed: "4 ciclos",
+                cap: "32 - 64 KB",
+                cost: "Muy Alto",
+                metrics: [90, 5, 90],
+                color: '#f97316'
+            },
+            l2: {
+                title: "Caché Nivel 2 (L2)",
+                tag: "SRAM Estática",
+                desc: "Más grande que L1 pero ligeramente más lenta. Suele ser dedicada por núcleo.",
+                speed: "10 - 15 ciclos",
+                cap: "256 KB - 1 MB",
+                cost: "Alto",
+                metrics: [75, 15, 70],
+                color: '#f59e0b'
+            },
+            l3: {
+                title: "Caché Nivel 3 (L3)",
+                tag: "SRAM Estática",
+                desc: "Caché compartida entre todos los núcleos de un procesador. Actúa como último filtro antes de ir a la RAM.",
+                speed: "40 - 60 ciclos",
+                cap: "4 MB - 64 MB",
+                cost: "Medio-Alto",
+                metrics: [60, 30, 50],
+                color: '#eab308'
+            },
+            ram: {
+                title: "Memoria RAM",
+                tag: "DRAM Dinámica",
+                desc: "Memoria principal volátil. Mucho más barata que la SRAM pero requiere refresco constante de carga eléctrica.",
+                speed: "100 - 300 ciclos",
+                cap: "8 GB - 128 GB",
+                cost: "Medio",
+                metrics: [30, 70, 20],
+                color: '#10b981'
+            },
+            sec: {
+                title: "Alm. Secundario",
+                tag: "Flash NVMe / HDD",
+                desc: "Memoria no volátil. Persiste tras apagar el equipo. La diferencia de velocidad con el CPU es el mayor cuello de botella del sistema.",
+                speed: "10k - 1M+ ciclos",
+                cap: "256 GB - 16 TB",
+                cost: "Bajo",
+                metrics: [5, 100, 5],
+                color: '#3b82f6'
+            }
+        };
+
+        let currentChart = null;
+
+        function selectLevel(key) {
+            // UI Updates
+            document.querySelectorAll('.level').forEach(el => el.classList.remove('active-level'));
+            document.getElementById(`l-${key}`).classList.add('active-level');
+            
+            document.getElementById('empty-state').classList.add('hidden');
+            const content = document.getElementById('content-state');
+            content.classList.remove('hidden');
+
+            const info = data[key];
+            document.getElementById('det-title').innerText = info.title;
+            document.getElementById('det-tag').innerText = info.tag;
+            document.getElementById('det-tag').style.backgroundColor = info.color + '33';
+            document.getElementById('det-tag').style.color = info.color;
+            document.getElementById('det-desc').innerText = info.desc;
+            document.getElementById('det-speed').innerText = info.speed;
+            document.getElementById('det-cap').innerText = info.cap;
+            document.getElementById('det-cost').innerText = info.cost;
+
+            updateChart(info);
+        }
+
+        function updateChart(info) {
+            const ctx = document.getElementById('metricsChart').getContext('2d');
+            
+            if (currentChart) {
+                currentChart.destroy();
+            }
+
+            currentChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Velocidad', 'Capacidad', 'Costo por bit'],
+                    datasets: [{
+                        label: 'Magnitud Relativa',
+                        data: info.metrics,
+                        backgroundColor: [
+                            info.color,
+                            'rgba(56, 189, 248, 0.7)',
+                            'rgba(251, 191, 36, 0.7)'
+                        ],
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    scales: {
+                        x: {
+                            display: false,
+                            max: 100
+                        },
+                        y: {
+                            ticks: { color: '#94a3b8' },
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
